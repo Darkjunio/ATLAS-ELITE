@@ -1,0 +1,33 @@
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+create or replace function private.is_platform_admin() returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from public.profiles where id=(select auth.uid()) and role='admin'); $$;
+create or replace function private.is_org_member(org uuid) returns boolean language sql stable security definer set search_path=public as $$ select private.is_platform_admin() or exists(select 1 from public.memberships where organization_id=org and user_id=(select auth.uid())); $$;
+create or replace function private.can_access_student(sid uuid) returns boolean language sql stable security definer set search_path=public as $$ select private.is_platform_admin() or exists(select 1 from public.students s where s.id=sid and (s.personal_id=(select auth.uid()) or (s.user_id=(select auth.uid()) and s.status='active'))); $$;
+grant execute on function private.is_platform_admin() to authenticated;
+grant execute on function private.is_org_member(uuid) to authenticated;
+grant execute on function private.can_access_student(uuid) to authenticated;
+create or replace function public.is_platform_admin() returns boolean language sql stable security invoker set search_path=public,private as $$ select private.is_platform_admin(); $$;
+create or replace function public.is_org_member(org uuid) returns boolean language sql stable security invoker set search_path=public,private as $$ select private.is_org_member(org); $$;
+create or replace function public.can_access_student(sid uuid) returns boolean language sql stable security invoker set search_path=public,private as $$ select private.can_access_student(sid); $$;
+create or replace function private.claim_student_invite(p_code text) returns jsonb language plpgsql security definer set search_path=public,extensions as $$
+declare inv public.student_invites%rowtype; st public.students%rowtype; old_org uuid; current_role public.atlas_role;
+begin
+ if auth.uid() is null then raise exception 'Faça login antes de usar o convite.'; end if;
+ select role,organization_id into current_role,old_org from public.profiles where id=auth.uid();
+ if current_role='admin' then raise exception 'Uma conta administradora não pode ser vinculada como aluno.'; end if;
+ select * into inv from public.student_invites where code_hash=encode(digest(lower(trim(p_code)),'sha256'),'hex') and used_at is null and expires_at>now() for update;
+ if not found then raise exception 'Convite inválido, expirado ou já utilizado.'; end if;
+ select * into st from public.students where id=inv.student_id for update;
+ if st.user_id is not null then raise exception 'Este convite já foi utilizado.'; end if;
+ update public.profiles set role='student',organization_id=st.organization_id,full_name=coalesce(nullif(full_name,''),st.full_name) where id=auth.uid();
+ update public.students set user_id=auth.uid(),status='active' where id=st.id;
+ insert into public.memberships(organization_id,user_id,role) values(st.organization_id,auth.uid(),'student') on conflict(organization_id,user_id) do update set role='student';
+ update public.student_invites set used_at=now() where id=inv.id;
+ if old_org is not null and old_org<>st.organization_id then delete from public.memberships where organization_id=old_org and user_id=auth.uid(); delete from public.organizations where id=old_org and owner_id=auth.uid(); end if;
+ return jsonb_build_object('student_id',st.id,'organization_id',st.organization_id);
+end; $$;
+grant execute on function private.claim_student_invite(text) to authenticated;
+create or replace function public.claim_student_invite(p_code text) returns jsonb language sql security invoker set search_path=public,private as $$ select private.claim_student_invite(p_code); $$;
+revoke all on function public.claim_student_invite(text) from public,anon;
+grant execute on function public.claim_student_invite(text) to authenticated;

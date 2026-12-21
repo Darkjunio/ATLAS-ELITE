@@ -1,0 +1,30 @@
+-- Add covering indexes for unindexed foreign-key columns identified by Supabase's database advisor.
+-- These indexes improve joins and make parent-row updates/deletes less expensive.
+create index if not exists assessments_personal_id_idx on public.assessments (personal_id);
+create index if not exists audit_logs_actor_id_idx on public.audit_logs (actor_id);
+create index if not exists audit_logs_organization_id_idx on public.audit_logs (organization_id);
+create index if not exists exercise_media_exercise_id_idx on public.exercise_media (exercise_id);
+create index if not exists exercise_sets_workout_exercise_id_idx on public.exercise_sets (workout_exercise_id);
+create index if not exists exercise_variations_related_exercise_id_idx on public.exercise_variations (related_exercise_id);
+create index if not exists exercises_created_by_idx on public.exercises (created_by);
+create index if not exists exercises_organization_id_idx on public.exercises (organization_id);
+create index if not exists measurements_assessment_id_idx on public.measurements (assessment_id);
+create index if not exists memberships_user_id_idx on public.memberships (user_id);
+create index if not exists notifications_user_id_idx on public.notifications (user_id);
+create index if not exists organizations_owner_id_idx on public.organizations (owner_id);
+create index if not exists payments_subscription_id_idx on public.payments (subscription_id);
+create index if not exists privacy_requests_handled_by_idx on public.privacy_requests (handled_by);
+create index if not exists privacy_requests_user_id_idx on public.privacy_requests (user_id);
+create index if not exists profiles_organization_id_idx on public.profiles (organization_id);
+create index if not exists student_invites_created_by_idx on public.student_invites (created_by);
+create index if not exists students_organization_id_idx on public.students (organization_id);
+create index if not exists students_personal_id_idx on public.students (personal_id);
+create index if not exists subscriptions_organization_id_idx on public.subscriptions (organization_id);
+create index if not exists subscriptions_plan_id_idx on public.subscriptions (plan_id);
+create index if not exists workout_days_workout_id_idx on public.workout_days (workout_id);
+create index if not exists workout_exercises_exercise_id_idx on public.workout_exercises (exercise_id);
+create index if not exists workout_exercises_workout_day_id_idx on public.workout_exercises (workout_day_id);
+create index if not exists workout_sessions_student_id_idx on public.workout_sessions (student_id);
+create index if not exists workout_sessions_workout_id_idx on public.workout_sessions (workout_id);
+create index if not exists workouts_organization_id_idx on public.workouts (organization_id);
+create index if not exists workouts_personal_id_idx on public.workouts (personal_id);
